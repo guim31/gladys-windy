@@ -394,3 +394,24 @@ test('a ninth spot is reported, not silently dropped', async (t) => {
   assert.equal(world.fake.discoveredDevices.length, 8);
   assert.match(world.fake.connectionStatus.message.en, /S8: 9, 9 \(> 8\)/);
 });
+
+test('a restart during the wait for the daily quota keeps saying it', async (t) => {
+  const first = await createWorld({ config: { refresh_hours: '1' } });
+  const device = await create(first, LEUCATE_ID);
+  first.api.down = 429;
+  await tick(first, 60);
+  await tick(first, 15);
+  await first.app.stop();
+  const api = createApi();
+  const second = await createWorld({
+    api,
+    devices: [device],
+    dataDir: first.dataDir,
+    clock: createClock(first.clock.time + HOUR),
+    config: { refresh_hours: '1' },
+  });
+  t.after(() => second.app.stop());
+  assert.equal(api.requests.length, 0);
+  assert.equal(second.fake.connectionStatus.connected, false);
+  assert.match(second.fake.connectionStatus.message.fr, /quota/i);
+});

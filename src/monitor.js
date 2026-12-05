@@ -135,6 +135,10 @@ export class Monitor {
       this.data.spots = saved.spots;
     }
     this.quotaUntil = Number(saved.quotaUntil) || 0;
+    if (saved.quotaDaily && this.quotaUntil > this.now()) {
+      // Restarted while waiting for the daily quota: the status says it again.
+      this.failed('quota', 'Windy: daily quota of the key reached, waiting for midnight UTC');
+    }
     if (Array.isArray(tick.fired)) {
       this.data.fired = tick.fired;
     }
@@ -175,6 +179,7 @@ export class Monitor {
     // Any new configuration tries a refused key again (fixed on the Windy side);
     // another key is not out of quota either.
     this.keyRefused = false;
+    this.tooMany = 0;
     this.failures.delete('key');
     if (config.apiKey !== this.config.apiKey) {
       this.quotaUntil = 0;
@@ -449,7 +454,13 @@ export class Monitor {
     const writes = [this.tickStore.save({ lastTick: this.data.lastTick, fired: this.data.fired })];
     if (this.dirty) {
       this.dirty = false;
-      writes.push(this.store.save({ spots: this.data.spots, quotaUntil: this.quotaUntil }));
+      writes.push(
+        this.store.save({
+          spots: this.data.spots,
+          quotaUntil: this.quotaUntil,
+          quotaDaily: this.failures.has('quota'),
+        }),
+      );
     }
     return Promise.all(writes);
   }
@@ -833,6 +844,7 @@ export class Monitor {
         parameters: WEATHER_PARAMETERS,
       });
       this.keyRefused = false;
+      this.tooMany = 0;
       this.failures.delete('key');
       if (this.quotaUntil) {
         this.quotaUntil = 0;
