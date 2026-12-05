@@ -1,67 +1,173 @@
-# Template de démonstration
+# Windy
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Les prévisions de vent, rafales, vagues et température de vos spots de kite,
+windsurf, wing ou surf, par [Windy](https://www.windy.com) (API Point Forecast),
+dans Gladys : un appareil par spot, un widget de tableau de bord, et des
+déclencheurs de scène pour préparer une session ou rentrer le parasol avant les
+rafales.
+
+> Développée sans clé Professional : vos retours sont les bienvenus.
+> L’intégration a été testée contre un faux serveur Windy qui suit la
+> documentation officielle, et contre les vraies réponses d’erreur de l’API.
+
+Cette intégration est non affiliée à Windy (Windyty, SE).
 
 ## Ce que vous obtenez
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+- **Un appareil par spot**, nommé « Windy &lt;spot&gt; » : vent, rafales,
+  direction du vent (en degrés, d’où vient le vent), température, et un texte
+  « Prochaines heures » avec le vent dans 3, 6 et 9 heures (« 13:00 25 km/h NO ·
+  16:00 32 km/h NO · 19:00 35 km/h NO »). Avec un modèle de vagues : hauteur,
+  période et direction des vagues.
+- **Des valeurs « maintenant »**, interpolées entre les pas de la prévision
+  (toutes les heures ou toutes les 3 heures selon le modèle), mises à jour chaque
+  minute.
+- **Un widget de tableau de bord** : le spot maintenant, un graphique du vent et
+  des rafales sur 24 heures, le prochain créneau de vent, les prochaines fortes
+  rafales et les vagues.
+- **Deux déclencheurs de scène** : un créneau de vent (vent dans votre plage et
+  de votre direction) et de fortes rafales, à leur début ou quelques heures
+  avant.
+- **Une action de scène** qui donne le prochain créneau de vent aux actions
+  suivantes (pour l’envoyer dans un message, par exemple).
+
+Pourquoi pas Surfline ? Surfline n’a pas d’API officielle : seul Windy est
+utilisé.
+
+## Prérequis
+
+- Gladys Assistant 5.1 ou plus récent, avec un accès à internet.
+- Une **clé d’API Windy Point Forecast**, créée sur
+  [api.windy.com/keys](https://api.windy.com/keys). Les clés des API Map
+  Forecast ou Webcams ne marchent pas.
+  - La clé de **test** gratuite permet 500 requêtes par jour et les modèles GFS,
+    ICON-EU, AROME, NAM et GFS Wave, mais **Windy mélange au hasard et modifie
+    légèrement ses données** : les valeurs ne sont pas la vraie prévision. Elle
+    sert à essayer l’intégration, pas à préparer une session.
+  - La clé **Professional** (payante, voir
+    [les offres](https://api.windy.com/point-forecast/pricing)) donne la vraie
+    prévision, tous les modèles et 10 000 requêtes par jour.
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+### Réglages
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+| Réglage                                  | Ce qu’il fait                                                                                                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Clé d’API Point Forecast                 | Votre clé. Elle n’est envoyée qu’à api.windy.com, dans le corps des requêtes.                                                                                                                          |
+| Spots                                    | `Nom: latitude, longitude` et en option la direction de vent idéale, spots séparés par `;` (8 au plus). Exemple : `Leucate: 42.91, 3.05, NO; La Torche: 47.84, -4.35`.                                 |
+| Modèle météo                             | GFS (mondial, par défaut), ICON-EU, AROME (France), NAM (États-Unis)… Les modèles marqués « clé Professional » sont refusés à une clé de test. Hors de sa zone, un modèle régional n’a pas de données. |
+| Modèle de vagues                         | Aucun (par défaut), ou un modèle de vagues : ajoute hauteur, période et direction des vagues, au prix d’une deuxième requête par spot.                                                                 |
+| Fréquence de mise à jour                 | Toutes les 1, 2, 3 (par défaut) ou 6 heures.                                                                                                                                                           |
+| Unité du vent                            | km/h (par défaut), nœuds ou m/s : des textes, du widget et des seuils. Gladys n’a pas d’unité nœud : en nœuds, les appareils restent en km/h.                                                          |
+| Créneau de vent : vent minimum / maximum | La plage de vent moyen d’une bonne session, dans l’unité du vent (20 à 45 par défaut). Un maximum de 0 veut dire sans maximum.                                                                         |
+| Créneau de vent : tolérance de direction | ± 30, 45 (par défaut), 60 ou 90 degrés autour de la direction idéale d’un spot. Un spot sans direction accepte tout vent.                                                                              |
+| Fortes rafales à partir de               | Rafales qui lancent le déclencheur « Fortes rafales », dans l’unité du vent (60 par défaut, 0 pour le désactiver).                                                                                     |
+| Langue des textes                        | Des noms (fixés à la création des appareils) et des phrases envoyées aux scènes. Français par défaut.                                                                                                  |
 
-## Actions
+### Spots
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+- Les coordonnées s’écrivent avec un **point** décimal (la virgule sépare la
+  latitude, la longitude et la direction). Windy les arrondit à 2 décimales
+  (environ 1 km) : la position arrondie est l’identité du spot. Renommer un spot
+  garde son appareil ; le déplacer en crée un nouveau.
+- La direction idéale est celle **d’où vient** le vent : en degrés (`270`) ou en
+  point cardinal (`O`, `ONO`, ou en anglais `W`, `WNW`).
+- Le bouton **Vérifier la clé** demande la prévision du premier spot (une requête
+  du quota) et dit si la clé marche et si c’est une clé de test.
 
-## Scènes
+Enregistrez, puis créez les appareils dans l’onglet **Découverte** : seuls les
+spots dont l’appareil existe dans Gladys sont demandés à Windy.
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+## Appareils
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+| Fonctionnalité       | Type                              | Unité      |
+| -------------------- | --------------------------------- | ---------- |
+| Vent                 | Capteur de vitesse                | km/h (m/s) |
+| Rafales              | Capteur de vitesse                | km/h (m/s) |
+| Direction du vent    | Angle, d’où vient le vent         | degrés     |
+| Température          | Capteur de température            | °C         |
+| Prochaines heures    | Texte                             |            |
+| Hauteur des vagues   | Niveau (avec un modèle de vagues) | m          |
+| Période des vagues   | Durée (avec un modèle de vagues)  | secondes   |
+| Direction des vagues | Angle (avec un modèle de vagues)  | degrés     |
 
-## Tableau de bord
+Après un changement du modèle de vagues ou de l’unité du vent, cliquez sur
+**Mettre à jour** sur les appareils dans l’onglet Découverte.
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+## Widget de tableau de bord
+
+**Prévision Windy du spot** : choisissez un spot (vide : le premier spot créé).
+Il affiche le nom donné dans Gladys, le modèle et l’heure de la prévision (avec
+un avertissement pour une clé de test), des tuiles en direct pour le vent, les
+rafales et la direction (ou les vagues), le vent et les rafales des 24
+prochaines heures avec le début des créneaux de vent, le prochain créneau, les
+prochaines fortes rafales et les vagues maintenant. Le graphique et le bouton
+« Ouvrir dans Windy » peuvent être masqués dans les réglages du widget.
+
+## Déclencheurs de scène
+
+| Déclencheur             | Quand                                                                                                       | Filtres     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- | ----------- |
+| Windy : créneau de vent | Le vent moyen prévu d’un spot entre dans votre plage et votre direction : à son début, ou de 1 à 24 h avant | Spot, quand |
+| Windy : fortes rafales  | Les rafales prévues atteignent votre seuil : à leur début, ou de 1 à 12 h avant                             | Spot, quand |
+
+Variables : spot, heure de début et de fin, début (ISO 8601), vent moyen et
+rafale maximale dans l’unité du vent, direction (en degrés et en point
+cardinal), unité, et une phrase toute faite (« Créneau de vent à Leucate dans 2
+h (13:00) : 26 km/h NO, rafales 52 km/h, jusqu’à 19:00 »). Un créneau est la
+suite des pas de prévision qui remplissent les conditions ; son début suit les
+pas du modèle (toutes les 1 ou 3 heures). Chaque événement n’est envoyé qu’une
+fois par créneau, même quand les prévisions suivantes le décalent un peu.
+
+## Action de scène
+
+**Windy : obtenir le prochain créneau de vent** : pour un spot, le prochain
+créneau (en cours ou à venir) avec les mêmes variables, plus les heures avant
+son début. Elle échoue (en rouge) quand la prévision n’a aucun créneau : mettez
+une condition après elle, ou utilisez-la dans une scène qui peut s’arrêter là.
+
+## Exemples de scènes
+
+- _Session de kite_ : déclencheur « Windy : créneau de vent », spot Leucate, 3 h
+  avant → m’envoyer `{{triggerEvent.data.summary}}`.
+- _Parasol_ : déclencheur « Windy : fortes rafales », spot Maison, 1 h avant →
+  fermer le store, envoyer un message.
+- _Bulletin du matin_ : tous les jours à 7:00 → « Windy : obtenir le prochain
+  créneau de vent » → envoyer la phrase.
+
+## Sources des données et quotas
+
+- Données : [API Windy Point Forecast v2](https://api.windy.com/point-forecast/docs),
+  modèles de la NOAA (GFS, NAM, HRRR), du DWD (ICON), de Météo-France (AROME) et
+  d’Environnement Canada. ECMWF n’est pas disponible dans cette API.
+- Une requête par spot et par mise à jour (deux avec un modèle de vagues),
+  seulement pour les appareils créés. 8 spots avec vagues toutes les heures font
+  384 requêtes par jour, sous les 500 de la clé de test. Les prévisions sont
+  gardées dans `/data` : un redémarrage ne demande rien.
+- Quand le quota quotidien est atteint (HTTP 429), plus rien n’est demandé
+  jusqu’à minuit UTC. Une clé refusée n’est plus essayée jusqu’à un changement
+  de configuration.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **« Windy refuse la clé d’API »** : copiez à nouveau la clé Point Forecast
+  depuis api.windy.com/keys ; une clé Map Forecast ne marche pas.
+- **Les valeurs semblent étranges ou changent d’une mise à jour à l’autre** :
+  avec une clé de test, Windy mélange ses données exprès.
+- **Aucune valeur sur un spot** : un modèle régional (AROME, ICON-D2, NAM…) n’a
+  pas de données hors de sa zone ; les journaux disent « has no forecast here ».
+  Choisissez GFS.
+- **Aucune valeur de vagues** : un modèle de vagues n’a pas de données sur un lac
+  ou loin dans les terres.
+- **Journaux** : rien au niveau info en fonctionnement normal ; mettez
+  `LOG_LEVEL=debug` pour voir chaque cycle. La clé n’est jamais écrite.
+
+## Limites
+
+- Une prévision, pas une mesure : pas de balise de vent en direct.
+- « Maintenant » est interpolé entre des pas de prévision de 1 à 3 heures, et le
+  début d’un créneau a la précision de ces pas.
+- 8 spots au plus. Les heures sont dans le fuseau de Gladys.
+- Pas pour la navigation ni la sécurité en mer : consultez la prévision
+  officielle avant de sortir.

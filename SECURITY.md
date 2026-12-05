@@ -30,6 +30,17 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- the Windy API key, stored by Gladys in the integration configuration, sent
+  only to `https://api.windy.com` in the body of the requests, never logged;
+- the coordinates of your spots, sent to Windy with each request;
+- under `/data`: the last forecast of each spot, the quota state, and the scene
+  events already sent. No credential is written there.
+
+The container only opens outgoing HTTPS connections to `api.windy.com` and talks
+to Gladys through the SDK; it listens on no port.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and Windy and its API.

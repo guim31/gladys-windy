@@ -1,0 +1,11 @@
+{
+  "invalidKey": { "message": "Invalid API key", "error": "Bad Request", "statusCode": 400 },
+  "invalidModel": {
+    "message": [
+      "model must be one of the following values: arome, aromeAntilles, aromeFrance, aromeReunion, icon, iconD2, iconEu, gfs, gfsWave, iconWave, iconEuWave, canRdwpsWave, namConus, namHawaii, namAlaska, hrrrConus, hrrrAlaska, canHrdps, cams, camsEu, cmems"
+    ],
+    "error": "Bad Request",
+    "statusCode": 400
+  },
+  "tooManyRequests": { "message": "Too Many Requests", "statusCode": 429 }
+}

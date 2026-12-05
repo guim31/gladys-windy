@@ -1,177 +1,1154 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Windy",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Wind, gusts, waves and weather forecast of your kite, windsurf and surf spots, by Windy.",
+    "fr": "Prévisions Windy de vent, rafales, vagues et météo de vos spots de kite, windsurf et surf.",
+    "de": "Windy-Vorhersage für Wind, Böen, Wellen und Wetter deiner Kite-, Windsurf- und Surfspots.",
+    "es": "Previsión Windy de viento, rachas, olas y tiempo de sus spots de kite, windsurf y surf."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-windy:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-windy/main/cover.png",
+  "categories": ["environment", "leisure"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your Windy key and spots",
+        "fr": "Votre clé Windy et vos spots",
+        "de": "Dein Windy-Schlüssel und deine Spots",
+        "es": "Su clave Windy y sus spots"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Wind, gusts, waves and temperature forecast by Windy for your kite, windsurf or surf spots. Needs a Point Forecast API key: the free testing key returns shuffled data. Save, then create the devices in the Discover tab.",
+        "fr": "Prévisions Windy de vent, rafales, vagues et température pour vos spots de kite, windsurf ou surf. Une clé d’API Point Forecast est nécessaire : la clé de test gratuite renvoie des données mélangées. Enregistrez, puis créez les appareils dans l’onglet Découverte.",
+        "de": "Windy-Vorhersagen für Wind, Böen, Wellen und Temperatur an deinen Kite-, Windsurf- oder Surfspots. Du brauchst einen Point-Forecast-API-Schlüssel: Der kostenlose Testschlüssel liefert gemischte Daten. Speichere und lege dann die Geräte im Tab „Entdecken“ an.",
+        "es": "Previsiones de Windy de viento, rachas, olas y temperatura para sus spots de kite, windsurf o surf. Necesita una clave de API Point Forecast: la clave de prueba gratuita devuelve datos mezclados. Guarde y, después, cree los dispositivos en la pestaña Descubrir."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://api.windy.com/keys",
+          "label": {
+            "en": "Get a Windy API key",
+            "fr": "Obtenir une clé Windy",
+            "de": "Windy-Schlüssel holen",
+            "es": "Obtener una clave Windy"
+          }
+        },
+        {
+          "url": "https://api.windy.com/point-forecast/pricing",
+          "label": {
+            "en": "Plans and quotas",
+            "fr": "Offres et quotas",
+            "de": "Tarife und Kontingente",
+            "es": "Planes y cuotas"
+          }
+        },
+        {
+          "url": "https://github.com/guim31/gladys-windy/blob/main/docs/en.md",
+          "label": {
+            "en": "Documentation",
+            "fr": "Documentation",
+            "de": "Dokumentation",
+            "es": "Documentación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "key": "api_key",
+      "type": "secret",
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "label": {
+        "en": "Point Forecast API key",
+        "fr": "Clé d’API Point Forecast",
+        "de": "Point-Forecast-API-Schlüssel",
+        "es": "Clave de API Point Forecast"
+      },
+      "description": {
+        "en": "A Point Forecast key (Map Forecast and Webcams keys do not work).",
+        "fr": "Une clé Point Forecast (les clés Map Forecast et Webcams ne marchent pas).",
+        "de": "Ein Point-Forecast-Schlüssel (Schlüssel für Map Forecast und Webcams gehen nicht).",
+        "es": "Una clave Point Forecast (las claves Map Forecast y Webcams no sirven)."
+      }
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "spots",
+      "type": "string",
       "required": false,
-      "default": "celsius",
+      "default": "",
+      "label": {
+        "en": "Spots",
+        "fr": "Spots",
+        "de": "Spots",
+        "es": "Spots"
+      },
+      "description": {
+        "en": "Name: latitude, longitude, and optionally the ideal wind direction (W, NW, 270...). Spots separated by \";\", 8 at most. Coordinates with a dot.",
+        "fr": "Nom: latitude, longitude, et en option la direction de vent idéale (O, NO, 270…). Spots séparés par « ; », 8 au plus. Coordonnées avec un point.",
+        "de": "Name: Breitengrad, Längengrad und optional die ideale Windrichtung (W, NW, 270 …). Spots durch „;“ getrennt, höchstens 8. Koordinaten mit Punkt.",
+        "es": "Nombre: latitud, longitud y, opcionalmente, la dirección de viento ideal (O, NO, 270…). Spots separados por «;», 8 como máximo. Coordenadas con punto."
+      },
+      "placeholder": {
+        "en": "e.g. Leucate: 42.91, 3.05, NW",
+        "fr": "ex. Leucate: 42.91, 3.05, NO",
+        "de": "z. B. Leucate: 42.91, 3.05, NW",
+        "es": "p. ej. Leucate: 42.91, 3.05, NO"
+      }
+    },
+    {
+      "key": "model",
+      "type": "select",
+      "required": false,
+      "default": "gfs",
+      "label": {
+        "en": "Weather model",
+        "fr": "Modèle météo",
+        "de": "Wettermodell",
+        "es": "Modelo meteorológico"
+      },
+      "description": {
+        "en": "The testing key only serves GFS, ICON-EU, AROME and NAM. Outside its area, a regional model has no forecast.",
+        "fr": "La clé de test ne sert que GFS, ICON-EU, AROME et NAM. Hors de sa zone, un modèle régional n’a pas de prévision.",
+        "de": "Der Testschlüssel liefert nur GFS, ICON-EU, AROME und NAM. Außerhalb seines Gebiets hat ein Regionalmodell keine Vorhersage.",
+        "es": "La clave de prueba solo sirve GFS, ICON-EU, AROME y NAM. Fuera de su zona, un modelo regional no tiene previsión."
+      },
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "gfs",
+          "label": {
+            "en": "GFS (global)",
+            "fr": "GFS (mondial)",
+            "de": "GFS (global)",
+            "es": "GFS (global)"
+          }
+        },
+        {
+          "value": "iconEu",
+          "label": {
+            "en": "ICON-EU (Europe)",
+            "fr": "ICON-EU (Europe)",
+            "de": "ICON-EU (Europa)",
+            "es": "ICON-EU (Europa)"
+          }
+        },
+        {
+          "value": "arome",
+          "label": {
+            "en": "AROME (France and around)",
+            "fr": "AROME (France et alentours)",
+            "de": "AROME (Frankreich und Umgebung)",
+            "es": "AROME (Francia y alrededores)"
+          }
+        },
+        {
+          "value": "namConus",
+          "label": {
+            "en": "NAM (USA)",
+            "fr": "NAM (États-Unis)",
+            "de": "NAM (USA)",
+            "es": "NAM (EE. UU.)"
+          }
+        },
+        {
+          "value": "namHawaii",
+          "label": {
+            "en": "NAM (Hawaii)",
+            "fr": "NAM (Hawaï)",
+            "de": "NAM (Hawaii)",
+            "es": "NAM (Hawái)"
+          }
+        },
+        {
+          "value": "namAlaska",
+          "label": {
+            "en": "NAM (Alaska)",
+            "fr": "NAM (Alaska)",
+            "de": "NAM (Alaska)",
+            "es": "NAM (Alaska)"
+          }
+        },
+        {
+          "value": "icon",
+          "label": {
+            "en": "ICON (global) (Professional key)",
+            "fr": "ICON (mondial) (clé Professional)",
+            "de": "ICON (global) (Professional-Schlüssel)",
+            "es": "ICON (global) (clave Professional)"
+          }
+        },
+        {
+          "value": "iconD2",
+          "label": {
+            "en": "ICON-D2 (DE, AT, CH) (Professional key)",
+            "fr": "ICON-D2 (DE, AT, CH) (clé Professional)",
+            "de": "ICON-D2 (DE, AT, CH) (Professional-Schlüssel)",
+            "es": "ICON-D2 (DE, AT, CH) (clave Professional)"
+          }
+        },
+        {
+          "value": "aromeFrance",
+          "label": {
+            "en": "AROME France (Professional key)",
+            "fr": "AROME France (clé Professional)",
+            "de": "AROME Frankreich (Professional-Schlüssel)",
+            "es": "AROME Francia (clave Professional)"
+          }
+        },
+        {
+          "value": "hrrrConus",
+          "label": {
+            "en": "HRRR (USA) (Professional key)",
+            "fr": "HRRR (États-Unis) (clé Professional)",
+            "de": "HRRR (USA) (Professional-Schlüssel)",
+            "es": "HRRR (EE. UU.) (clave Professional)"
+          }
+        },
+        {
+          "value": "canHrdps",
+          "label": {
+            "en": "HRDPS (Canada) (Professional key)",
+            "fr": "HRDPS (Canada) (clé Professional)",
+            "de": "HRDPS (Kanada) (Professional-Schlüssel)",
+            "es": "HRDPS (Canadá) (clave Professional)"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
-      },
+      "key": "wave_model",
+      "type": "select",
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "none",
+      "label": {
+        "en": "Wave model",
+        "fr": "Modèle de vagues",
+        "de": "Wellenmodell",
+        "es": "Modelo de olas"
+      },
+      "description": {
+        "en": "Adds wave height, period and direction, at the cost of a second request per spot. The testing key only serves GFS Wave.",
+        "fr": "Ajoute hauteur, période et direction des vagues, au prix d’une deuxième requête par spot. La clé de test ne sert que GFS Wave.",
+        "de": "Fügt Wellenhöhe, -periode und -richtung hinzu, mit einer zweiten Anfrage pro Spot. Der Testschlüssel liefert nur GFS Wave.",
+        "es": "Añade altura, periodo y dirección de las olas, con una segunda petición por spot. La clave de prueba solo sirve GFS Wave."
+      },
+      "options": [
+        {
+          "value": "none",
+          "label": {
+            "en": "No waves",
+            "fr": "Pas de vagues",
+            "de": "Keine Wellen",
+            "es": "Sin olas"
+          }
+        },
+        {
+          "value": "gfsWave",
+          "label": {
+            "en": "GFS Wave (global)",
+            "fr": "GFS Wave (mondial)",
+            "de": "GFS Wave (global)",
+            "es": "GFS Wave (global)"
+          }
+        },
+        {
+          "value": "iconWave",
+          "label": {
+            "en": "ICON Wave (global) (Professional key)",
+            "fr": "ICON Wave (mondial) (clé Professional)",
+            "de": "ICON Wave (global) (Professional-Schlüssel)",
+            "es": "ICON Wave (global) (clave Professional)"
+          }
+        },
+        {
+          "value": "iconEuWave",
+          "label": {
+            "en": "ICON-EU Wave (Europe) (Professional key)",
+            "fr": "ICON-EU Wave (Europe) (clé Professional)",
+            "de": "ICON-EU Wave (Europa) (Professional-Schlüssel)",
+            "es": "ICON-EU Wave (Europa) (clave Professional)"
+          }
+        },
+        {
+          "value": "canRdwpsWave",
+          "label": {
+            "en": "RDWPS (Canada) (Professional key)",
+            "fr": "RDWPS (Canada) (clé Professional)",
+            "de": "RDWPS (Kanada) (Professional-Schlüssel)",
+            "es": "RDWPS (Canadá) (clave Professional)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "refresh_hours",
+      "type": "select",
+      "required": false,
+      "default": "3",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Fréquence de mise à jour",
+        "de": "Aktualisierungsintervall",
+        "es": "Frecuencia de actualización"
+      },
+      "description": {
+        "en": "One request per spot (two with waves) per refresh. The testing key allows 500 requests a day.",
+        "fr": "Une requête par spot (deux avec les vagues) à chaque mise à jour. La clé de test permet 500 requêtes par jour.",
+        "de": "Eine Anfrage pro Spot (zwei mit Wellen) je Aktualisierung. Der Testschlüssel erlaubt 500 Anfragen pro Tag.",
+        "es": "Una petición por spot (dos con olas) en cada actualización. La clave de prueba permite 500 peticiones al día."
+      },
+      "options": [
+        {
+          "value": "1",
+          "label": {
+            "en": "Every hour",
+            "fr": "Toutes les heures",
+            "de": "Jede Stunde",
+            "es": "Cada hora"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "Every 2 hours",
+            "fr": "Toutes les 2 heures",
+            "de": "Alle 2 Stunden",
+            "es": "Cada 2 horas"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "Every 3 hours (recommended)",
+            "fr": "Toutes les 3 heures (recommandé)",
+            "de": "Alle 3 Stunden (empfohlen)",
+            "es": "Cada 3 horas (recomendado)"
+          }
+        },
+        {
+          "value": "6",
+          "label": {
+            "en": "Every 6 hours",
+            "fr": "Toutes les 6 heures",
+            "de": "Alle 6 Stunden",
+            "es": "Cada 6 horas"
+          }
+        }
+      ]
+    },
+    {
+      "key": "wind_unit",
+      "type": "select",
+      "required": false,
+      "default": "kmh",
+      "label": {
+        "en": "Wind unit",
+        "fr": "Unité du vent",
+        "de": "Windeinheit",
+        "es": "Unidad del viento"
+      },
+      "description": {
+        "en": "Of the texts, the widget and the thresholds below. Gladys has no knot unit: in knots, the devices stay in km/h.",
+        "fr": "Des textes, du widget et des seuils ci-dessous. Gladys n’a pas d’unité nœud : en nœuds, les appareils restent en km/h.",
+        "de": "Der Texte, des Widgets und der Schwellen unten. Gladys hat keine Knoten-Einheit: In Knoten bleiben die Geräte in km/h.",
+        "es": "De los textos, del widget y de los umbrales de abajo. Gladys no tiene unidad nudo: en nudos, los dispositivos siguen en km/h."
+      },
+      "options": [
+        {
+          "value": "kmh",
+          "label": {
+            "en": "km/h",
+            "fr": "km/h",
+            "de": "km/h",
+            "es": "km/h"
+          }
+        },
+        {
+          "value": "kt",
+          "label": {
+            "en": "Knots",
+            "fr": "Nœuds",
+            "de": "Knoten",
+            "es": "Nudos"
+          }
+        },
+        {
+          "value": "ms",
+          "label": {
+            "en": "m/s",
+            "fr": "m/s",
+            "de": "m/s",
+            "es": "m/s"
+          }
+        }
+      ]
+    },
+    {
+      "key": "wind_min",
+      "type": "number",
+      "required": false,
+      "default": 20,
+      "min": 0,
+      "label": {
+        "en": "Wind window: minimum wind",
+        "fr": "Créneau de vent : vent minimum",
+        "de": "Windfenster: Mindestwind",
+        "es": "Ventana de viento: viento mínimo"
+      },
+      "description": {
+        "en": "Mean wind from which a wind window starts, in the wind unit.",
+        "fr": "Vent moyen à partir duquel un créneau commence, dans l’unité du vent.",
+        "de": "Mittelwind, ab dem ein Windfenster beginnt, in der Windeinheit.",
+        "es": "Viento medio a partir del cual empieza una ventana, en la unidad del viento."
+      }
+    },
+    {
+      "key": "wind_max",
+      "type": "number",
+      "required": false,
+      "default": 45,
+      "min": 0,
+      "label": {
+        "en": "Wind window: maximum wind",
+        "fr": "Créneau de vent : vent maximum",
+        "de": "Windfenster: Höchstwind",
+        "es": "Ventana de viento: viento máximo"
+      },
+      "description": {
+        "en": "Above it, too much wind for the session. 0: no maximum.",
+        "fr": "Au-delà, trop de vent pour la session. 0 : pas de maximum.",
+        "de": "Darüber zu viel Wind für die Session. 0: kein Maximum.",
+        "es": "Por encima, demasiado viento para la sesión. 0: sin máximo."
+      }
+    },
+    {
+      "key": "direction_tolerance",
+      "type": "select",
+      "required": false,
+      "default": "45",
+      "label": {
+        "en": "Wind window: direction tolerance",
+        "fr": "Créneau de vent : tolérance de direction",
+        "de": "Windfenster: Richtungstoleranz",
+        "es": "Ventana de viento: tolerancia de dirección"
+      },
+      "description": {
+        "en": "Around the ideal direction of a spot. A spot without direction takes any wind.",
+        "fr": "Autour de la direction idéale d’un spot. Un spot sans direction accepte tout vent.",
+        "de": "Um die ideale Richtung eines Spots. Ein Spot ohne Richtung nimmt jeden Wind.",
+        "es": "Alrededor de la dirección ideal de un spot. Un spot sin dirección acepta cualquier viento."
+      },
+      "options": [
+        {
+          "value": "30",
+          "label": {
+            "en": "± 30°",
+            "fr": "± 30°",
+            "de": "± 30°",
+            "es": "± 30°"
+          }
+        },
+        {
+          "value": "45",
+          "label": {
+            "en": "± 45°",
+            "fr": "± 45°",
+            "de": "± 45°",
+            "es": "± 45°"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "± 60°",
+            "fr": "± 60°",
+            "de": "± 60°",
+            "es": "± 60°"
+          }
+        },
+        {
+          "value": "90",
+          "label": {
+            "en": "± 90°",
+            "fr": "± 90°",
+            "de": "± 90°",
+            "es": "± 90°"
+          }
+        }
+      ]
+    },
+    {
+      "key": "gust_alert",
+      "type": "number",
+      "required": false,
+      "default": 60,
+      "min": 0,
+      "label": {
+        "en": "Strong gusts from",
+        "fr": "Fortes rafales à partir de",
+        "de": "Starke Böen ab",
+        "es": "Rachas fuertes desde"
+      },
+      "description": {
+        "en": "Gusts, in the wind unit, that fire the \"Strong gusts\" trigger (bring the parasol in). 0: off.",
+        "fr": "Rafales, dans l’unité du vent, qui lancent le déclencheur « Fortes rafales » (rentrer le parasol). 0 : désactivé.",
+        "de": "Böen in der Windeinheit, die den Auslöser „Starke Böen“ starten (Sonnenschirm reinholen). 0: aus.",
+        "es": "Rachas, en la unidad del viento, que lanzan el disparador «Rachas fuertes» (recoger la sombrilla). 0: desactivado."
+      }
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "required": false,
+      "default": "fr",
+      "label": {
+        "en": "Language of the texts",
+        "fr": "Langue des textes",
+        "de": "Sprache der Texte",
+        "es": "Idioma de los textos"
+      },
+      "description": {
+        "en": "Of the device and feature names (set when the devices are created) and of the texts sent to the scenes.",
+        "fr": "Des noms d’appareils et de fonctionnalités (fixés à la création des appareils) et des textes envoyés aux scènes.",
+        "de": "Der Geräte- und Funktionsnamen (beim Anlegen der Geräte festgelegt) und der Texte für die Szenen.",
+        "es": "De los nombres de dispositivos y funciones (fijados al crear los dispositivos) y de los textos enviados a las escenas."
+      },
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "check_key",
+      "timeout_seconds": 30,
+      "label": {
+        "en": "Check the key",
+        "fr": "Vérifier la clé",
+        "de": "Schlüssel prüfen",
+        "es": "Comprobar la clave"
+      },
+      "description": {
+        "en": "Asks Windy the forecast of the first spot (one request of the quota) and says whether the key works and whether it is a testing key.",
+        "fr": "Demande à Windy la prévision du premier spot (une requête du quota) et dit si la clé marche et si c’est une clé de test.",
+        "de": "Fragt Windy nach der Vorhersage des ersten Spots (eine Anfrage des Kontingents) und sagt, ob der Schlüssel geht und ob es ein Testschlüssel ist.",
+        "es": "Pide a Windy la previsión del primer spot (una petición de la cuota) e indica si la clave funciona y si es una clave de prueba."
+      }
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "wind_window",
+      "label": {
+        "en": "Windy: wind window",
+        "fr": "Windy : créneau de vent",
+        "de": "Windy: Windfenster",
+        "es": "Windy: ventana de viento"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "When the forecast wind of a spot enters the range and the direction of the configuration, or some hours before.",
+        "fr": "Quand le vent prévu d’un spot entre dans la plage et la direction de la configuration, ou quelques heures avant.",
+        "de": "Wenn der vorhergesagte Wind eines Spots in den Bereich und die Richtung der Konfiguration kommt, oder einige Stunden vorher.",
+        "es": "Cuando el viento previsto de un spot entra en el rango y la dirección de la configuración, o unas horas antes."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "spot",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "required": true,
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "hours_before",
+          "type": "select",
+          "required": true,
+          "default": "0",
+          "label": {
+            "en": "When",
+            "fr": "Quand",
+            "de": "Wann",
+            "es": "Cuándo"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "0",
+              "label": {
+                "en": "When it starts",
+                "fr": "Au début",
+                "de": "Zu Beginn",
+                "es": "Al empezar"
+              }
+            },
+            {
+              "value": "1",
+              "label": {
+                "en": "1 h before",
+                "fr": "1 h avant",
+                "de": "1 Std. vorher",
+                "es": "1 h antes"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "2 h before",
+                "fr": "2 h avant",
+                "de": "2 Std. vorher",
+                "es": "2 h antes"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "3 h before",
+                "fr": "3 h avant",
+                "de": "3 Std. vorher",
+                "es": "3 h antes"
+              }
+            },
+            {
+              "value": "6",
+              "label": {
+                "en": "6 h before",
+                "fr": "6 h avant",
+                "de": "6 Std. vorher",
+                "es": "6 h antes"
+              }
+            },
+            {
+              "value": "12",
+              "label": {
+                "en": "12 h before",
+                "fr": "12 h avant",
+                "de": "12 Std. vorher",
+                "es": "12 h antes"
+              }
+            },
+            {
+              "value": "24",
+              "label": {
+                "en": "24 h before",
+                "fr": "24 h avant",
+                "de": "24 Std. vorher",
+                "es": "24 h antes"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "spot_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          }
+        },
+        {
+          "key": "start_time",
+          "type": "string",
+          "label": {
+            "en": "Start time",
+            "fr": "Heure de début",
+            "de": "Startzeit",
+            "es": "Hora de inicio"
+          }
+        },
+        {
+          "key": "start_datetime",
+          "type": "string",
+          "label": {
+            "en": "Start (ISO 8601)",
+            "fr": "Début (ISO 8601)",
+            "de": "Beginn (ISO 8601)",
+            "es": "Inicio (ISO 8601)"
+          }
+        },
+        {
+          "key": "end_time",
+          "type": "string",
+          "label": {
+            "en": "End time",
+            "fr": "Heure de fin",
+            "de": "Endzeit",
+            "es": "Hora de fin"
+          }
+        },
+        {
+          "key": "wind",
+          "type": "number",
+          "label": {
+            "en": "Mean wind",
+            "fr": "Vent moyen",
+            "de": "Mittelwind",
+            "es": "Viento medio"
+          }
+        },
+        {
+          "key": "gust",
+          "type": "number",
+          "label": {
+            "en": "Strongest gust",
+            "fr": "Rafale maximale",
+            "de": "Stärkste Böe",
+            "es": "Racha máxima"
+          }
+        },
+        {
+          "key": "direction",
+          "type": "number",
+          "label": {
+            "en": "Wind direction (degrees)",
+            "fr": "Direction du vent (degrés)",
+            "de": "Windrichtung (Grad)",
+            "es": "Dirección del viento (grados)"
+          }
+        },
+        {
+          "key": "direction_name",
+          "type": "string",
+          "label": {
+            "en": "Wind direction (N, NW...)",
+            "fr": "Direction du vent (N, NO…)",
+            "de": "Windrichtung (N, NW …)",
+            "es": "Dirección del viento (N, NO…)"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "string",
+          "label": {
+            "en": "Wind unit",
+            "fr": "Unité du vent",
+            "de": "Windeinheit",
+            "es": "Unidad del viento"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "string",
+          "label": {
+            "en": "Sentence",
+            "fr": "Phrase",
+            "de": "Satz",
+            "es": "Frase"
+          }
+        }
+      ]
+    },
+    {
+      "key": "strong_gusts",
+      "label": {
+        "en": "Windy: strong gusts",
+        "fr": "Windy : fortes rafales",
+        "de": "Windy: starke Böen",
+        "es": "Windy: rachas fuertes"
+      },
+      "description": {
+        "en": "When the forecast gusts of a spot reach the alert level of the configuration, or some hours before.",
+        "fr": "Quand les rafales prévues d’un spot atteignent le seuil de la configuration, ou quelques heures avant.",
+        "de": "Wenn die vorhergesagten Böen eines Spots die Schwelle der Konfiguration erreichen, oder einige Stunden vorher.",
+        "es": "Cuando las rachas previstas de un spot alcanzan el umbral de la configuración, o unas horas antes."
+      },
+      "fields": [
+        {
+          "key": "spot",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          }
+        },
+        {
+          "key": "hours_before",
+          "type": "select",
+          "required": true,
+          "default": "0",
+          "label": {
+            "en": "When",
+            "fr": "Quand",
+            "de": "Wann",
+            "es": "Cuándo"
+          },
+          "options": [
+            {
+              "value": "0",
+              "label": {
+                "en": "When it starts",
+                "fr": "Au début",
+                "de": "Zu Beginn",
+                "es": "Al empezar"
+              }
+            },
+            {
+              "value": "1",
+              "label": {
+                "en": "1 h before",
+                "fr": "1 h avant",
+                "de": "1 Std. vorher",
+                "es": "1 h antes"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "2 h before",
+                "fr": "2 h avant",
+                "de": "2 Std. vorher",
+                "es": "2 h antes"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "3 h before",
+                "fr": "3 h avant",
+                "de": "3 Std. vorher",
+                "es": "3 h antes"
+              }
+            },
+            {
+              "value": "6",
+              "label": {
+                "en": "6 h before",
+                "fr": "6 h avant",
+                "de": "6 Std. vorher",
+                "es": "6 h antes"
+              }
+            },
+            {
+              "value": "12",
+              "label": {
+                "en": "12 h before",
+                "fr": "12 h avant",
+                "de": "12 Std. vorher",
+                "es": "12 h antes"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "spot_name",
+          "type": "string",
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          }
+        },
+        {
+          "key": "start_time",
+          "type": "string",
+          "label": {
+            "en": "Start time",
+            "fr": "Heure de début",
+            "de": "Startzeit",
+            "es": "Hora de inicio"
+          }
+        },
+        {
+          "key": "start_datetime",
+          "type": "string",
+          "label": {
+            "en": "Start (ISO 8601)",
+            "fr": "Début (ISO 8601)",
+            "de": "Beginn (ISO 8601)",
+            "es": "Inicio (ISO 8601)"
+          }
+        },
+        {
+          "key": "gust",
+          "type": "number",
+          "label": {
+            "en": "Strongest gust",
+            "fr": "Rafale maximale",
+            "de": "Stärkste Böe",
+            "es": "Racha máxima"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "string",
+          "label": {
+            "en": "Wind unit",
+            "fr": "Unité du vent",
+            "de": "Windeinheit",
+            "es": "Unidad del viento"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "string",
+          "label": {
+            "en": "Sentence",
+            "fr": "Phrase",
+            "de": "Satz",
+            "es": "Frase"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "get_next_window",
+      "timeout_seconds": 10,
+      "label": {
+        "en": "Windy: get the next wind window",
+        "fr": "Windy : obtenir le prochain créneau de vent",
+        "de": "Windy: nächstes Windfenster abrufen",
+        "es": "Windy: obtener la próxima ventana de viento"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Gives the next wind window of a spot to the following actions (start, wind, gusts, sentence). Fails when there is none.",
+        "fr": "Donne aux actions suivantes le prochain créneau de vent d’un spot (début, vent, rafales, phrase). Échoue s’il n’y en a pas.",
+        "de": "Gibt den folgenden Aktionen das nächste Windfenster eines Spots (Beginn, Wind, Böen, Satz). Schlägt fehl, wenn es keins gibt.",
+        "es": "Da a las acciones siguientes la próxima ventana de viento de un spot (inicio, viento, rachas, frase). Falla si no hay ninguna."
+      },
       "fields": [
         {
-          "key": "device",
+          "key": "spot",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "required": true,
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          }
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "spot_name",
+          "type": "string",
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          }
+        },
+        {
+          "key": "start_time",
+          "type": "string",
+          "label": {
+            "en": "Start time",
+            "fr": "Heure de début",
+            "de": "Startzeit",
+            "es": "Hora de inicio"
+          }
+        },
+        {
+          "key": "start_datetime",
+          "type": "string",
+          "label": {
+            "en": "Start (ISO 8601)",
+            "fr": "Début (ISO 8601)",
+            "de": "Beginn (ISO 8601)",
+            "es": "Inicio (ISO 8601)"
+          }
+        },
+        {
+          "key": "end_time",
+          "type": "string",
+          "label": {
+            "en": "End time",
+            "fr": "Heure de fin",
+            "de": "Endzeit",
+            "es": "Hora de fin"
+          }
+        },
+        {
+          "key": "hours_until",
+          "type": "number",
+          "label": {
+            "en": "Hours until the start",
+            "fr": "Heures avant le début",
+            "de": "Stunden bis zum Beginn",
+            "es": "Horas hasta el inicio"
+          }
+        },
+        {
+          "key": "wind",
+          "type": "number",
+          "label": {
+            "en": "Mean wind",
+            "fr": "Vent moyen",
+            "de": "Mittelwind",
+            "es": "Viento medio"
+          }
+        },
+        {
+          "key": "gust",
+          "type": "number",
+          "label": {
+            "en": "Strongest gust",
+            "fr": "Rafale maximale",
+            "de": "Stärkste Böe",
+            "es": "Racha máxima"
+          }
+        },
+        {
+          "key": "direction",
+          "type": "number",
+          "label": {
+            "en": "Wind direction (degrees)",
+            "fr": "Direction du vent (degrés)",
+            "de": "Windrichtung (Grad)",
+            "es": "Dirección del viento (grados)"
+          }
+        },
+        {
+          "key": "direction_name",
+          "type": "string",
+          "label": {
+            "en": "Wind direction (N, NW...)",
+            "fr": "Direction du vent (N, NO…)",
+            "de": "Windrichtung (N, NW …)",
+            "es": "Dirección del viento (N, NO…)"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "string",
+          "label": {
+            "en": "Wind unit",
+            "fr": "Unité du vent",
+            "de": "Windeinheit",
+            "es": "Unidad del viento"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "string",
+          "label": {
+            "en": "Sentence",
+            "fr": "Phrase",
+            "de": "Satz",
+            "es": "Frase"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "spot_forecast",
+      "label": {
+        "en": "Windy spot forecast",
+        "fr": "Prévision Windy du spot",
+        "de": "Windy-Spotvorhersage",
+        "es": "Previsión Windy del spot"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Wind, gusts and waves of a spot now, the next 24 hours and the next wind window.",
+        "fr": "Vent, rafales et vagues d’un spot maintenant, sur 24 heures, et le prochain créneau de vent.",
+        "de": "Wind, Böen und Wellen eines Spots jetzt, für 24 Stunden, und das nächste Windfenster.",
+        "es": "Viento, rachas y olas de un spot ahora, en 24 horas, y la próxima ventana de viento."
+      },
+      "icon": "wind",
+      "settings": [
+        {
+          "key": "spot",
+          "type": "select",
+          "source": "devices",
+          "required": false,
+          "label": {
+            "en": "Spot",
+            "fr": "Spot",
+            "de": "Spot",
+            "es": "Spot"
+          },
+          "description": {
+            "en": "Leave empty for the first spot created.",
+            "fr": "Laissez vide pour le premier spot créé.",
+            "de": "Leer lassen für den zuerst angelegten Spot.",
+            "es": "Déjelo vacío para el primer spot creado."
+          }
+        },
+        {
+          "key": "show_chart",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the 24-hour chart",
+            "fr": "Afficher le graphique sur 24 h",
+            "de": "24-Stunden-Diagramm anzeigen",
+            "es": "Mostrar el gráfico de 24 h"
+          }
+        },
+        {
+          "key": "show_link",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the Windy button",
+            "fr": "Afficher le bouton Windy",
+            "de": "Windy-Schaltfläche anzeigen",
+            "es": "Mostrar el botón de Windy"
+          }
+        }
+      ]
     }
   ]
 }
