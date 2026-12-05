@@ -763,7 +763,14 @@ export class Monitor {
       direction: data.direction,
       direction_name: data.direction_name,
       unit: data.unit,
-      summary: text(sentence('nextWindow', language, this.windowValues(spot, window, language, 0))),
+      // A window going on: its start is only the first known step.
+      summary: text(
+        sentence(
+          window.start <= now ? 'windowNow' : 'nextWindow',
+          language,
+          this.windowValues(spot, window, language, 0),
+        ),
+      ),
     };
   }
 
