@@ -1,169 +1,264 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
-//
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
-//
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// Dashboard widget (manifest `widgets`, Gladys 5.1+): `spot_forecast`, for one
+// spot (the setting, else the first created one):
+//   - heading: the name of the device in Gladys; caption: model, time of the
+//     forecast, and a warning for a testing key;
+//   - live tiles bound to the device features: wind, gusts, and the wave
+//     height with a wave model; a tile for the wind direction;
+//   - chart (can be hidden): wind and gusts over the next 24 hours, the start
+//     of the wind windows as annotations, a "now" marker;
+//   - status: the next wind window, the next strong gusts, the waves now;
+//   - a button to the spot on windy.com (can be hidden).
+// Budget: 2 texts, 3 tiles (the wave tile replaces the direction tile), 1
+// chart, 1 status, 1 button: 8 components.
 // -----------------------------------------------------------------------------
 
+import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { spotIdOf, spotIds } from './devices.js';
+import { HOUR, round, toWindUnit, windOf } from './forecast.js';
 import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+  UNIT_LABELS,
+  compass,
+  formatDayTime,
+  formatMetres,
+  formatSpeed,
+  formatTime,
+} from './messages.js';
+import { WIDGET_KEY } from './monitor.js';
 
-const logger = createLogger({ name: 'widgets' });
+export const TTL_SECONDS = 600;
+const MAX_STATUS_TEXT = 40;
+const MAX_ANNOTATIONS = 8;
+const CHART_HOURS = 24;
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
-
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
-
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+export const TEXT = {
+  empty: {
+    en: 'No spot yet: enter your key and your spots in the configuration of the Windy integration, then create the devices in the Discover tab.',
+    fr: 'Aucun spot pour l’instant : saisissez votre clé et vos spots dans la configuration de l’intégration Windy, puis créez les appareils dans l’onglet Découverte.',
+    de: 'Noch kein Spot: Gib deinen Schlüssel und deine Spots in der Konfiguration der Integration Windy ein und lege dann die Geräte im Tab „Entdecken“ an.',
+    es: 'Aún no hay ningún spot: introduzca su clave y sus spots en la configuración de la integración Windy y, después, cree los dispositivos en la pestaña Descubrir.',
+  },
+  gone: {
+    en: 'This spot is no longer followed.',
+    fr: 'Ce spot n’est plus suivi.',
+    de: 'Dieser Spot wird nicht mehr verfolgt.',
+    es: 'Este spot ya no se sigue.',
+  },
+  waiting: {
+    en: 'Waiting for the Windy forecast.',
+    fr: 'En attente de la prévision Windy.',
+    de: 'Warte auf die Windy-Vorhersage.',
+    es: 'Esperando la previsión de Windy.',
+  },
+  wind: { en: 'Wind', fr: 'Vent', de: 'Wind', es: 'Viento' },
+  gust: { en: 'Gusts', fr: 'Rafales', de: 'Böen', es: 'Rachas' },
+  direction: { en: 'Direction', fr: 'Direction', de: 'Richtung', es: 'Dirección' },
+  waves: { en: 'Waves', fr: 'Vagues', de: 'Wellen', es: 'Olas' },
+  chart: {
+    en: 'Next 24 hours',
+    fr: '24 prochaines heures',
+    de: 'Nächste 24 Stunden',
+    es: 'Próximas 24 horas',
+  },
+  nextWindow: {
+    en: 'Next wind window',
+    fr: 'Prochain créneau',
+    de: 'Nächstes Windfenster',
+    es: 'Próxima ventana',
+  },
+  noWindow: {
+    en: 'None in the forecast',
+    fr: 'Aucun dans la prévision',
+    de: 'Keins in der Vorhersage',
+    es: 'Ninguna en la previsión',
+  },
+  strongGusts: {
+    en: 'Strong gusts',
+    fr: 'Fortes rafales',
+    de: 'Starke Böen',
+    es: 'Rachas fuertes',
+  },
+  updated: { en: 'at', fr: 'à', de: 'um', es: 'a las' },
+  trial: { en: 'testing key', fr: 'clé de test', de: 'Testschlüssel', es: 'clave de prueba' },
+  windowStart: { en: 'window', fr: 'créneau', de: 'Fenster', es: 'ventana' },
+  site: {
+    en: 'Open in Windy',
+    fr: 'Ouvrir dans Windy',
+    de: 'In Windy öffnen',
+    es: 'Abrir en Windy',
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
-}
+const t = (entry, language) => entry[language] ?? entry.en;
+const clip = (value, max = MAX_STATUS_TEXT) =>
+  value.length <= max ? value : `${value.slice(0, max - 1)}…`;
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
+/** The windy.com page of a position. */
+export const windyPage = (spot) =>
+  `https://www.windy.com/${spot.lat}/${spot.lon}?${spot.lat},${spot.lon},11`;
+
+function spotContent(monitor, id, language, settings) {
+  const now = monitor.now();
+  const config = monitor.config;
+  const unit = config.windUnit;
+  const view = monitor.view(id, now);
+  const spot = view.spot;
+  const ids = spotIds(monitor.gladys, id);
+  const created = new Set((monitor.devices.get(id)?.features ?? []).map((f) => f.external_id));
+  const components = [{ type: 'text', variant: 'heading', text: clip(monitor.nameOf(spot)) }];
+  const weather = view.weather;
+  if (!weather) {
+    components.push({ type: 'text', variant: 'body', text: t(TEXT.waiting, language) });
+    return components;
   }
-  return { value, color };
+  const caption = [
+    `Windy · ${weather.model}`,
+    `${t(TEXT.updated, language)} ${formatTime(weather.at, language)}`,
+  ];
+  if (weather.trial) {
+    caption.push(`⚠ ${t(TEXT.trial, language)}`);
+  }
+  components.push({ type: 'text', variant: 'caption', text: caption.join(' · ') });
+
+  for (const [key, label] of [
+    ['wind', TEXT.wind],
+    ['gust', TEXT.gust],
+  ]) {
+    if (created.has(ids[key])) {
+      components.push({ type: 'value', label: t(label, language), device_feature: ids[key] });
+    }
+  }
+  // With the wave tile, the direction tile goes (8 components at most).
+  if (view.current.direction !== null && !created.has(ids.wave_height)) {
+    components.push({
+      type: 'value',
+      label: t(TEXT.direction, language),
+      value: `${compass(view.current.direction, language)} ${Math.round(view.current.direction) % 360}°`,
+      icon: 'navigation',
+    });
+  }
+  if (created.has(ids.wave_height)) {
+    components.push({
+      type: 'value',
+      label: t(TEXT.waves, language),
+      device_feature: ids.wave_height,
+    });
+  }
+
+  if (settings?.show_chart !== false) {
+    const from = now - HOUR;
+    const to = now + CHART_HOURS * HOUR;
+    const steps = weather.steps.filter(
+      (step) => step.at >= from - 3 * HOUR && step.at <= to + 3 * HOUR,
+    );
+    const points = (pick) =>
+      steps
+        .map((step) => ({ at: step.at, value: pick(windOf(step)) }))
+        .filter((point) => point.value !== null)
+        .map((point) => ({
+          t: new Date(point.at).toISOString(),
+          v: round(toWindUnit(point.value, unit), 1),
+        }));
+    const wind = points((w) => w.speed);
+    if (wind.length > 1) {
+      const gusts = points((w) => w.gust);
+      components.push({
+        type: 'chart',
+        chart_type: 'line',
+        title: t(TEXT.chart, language),
+        unit: UNIT_LABELS[language][unit],
+        series: [
+          { name: t(TEXT.wind, language), points: wind },
+          ...(gusts.length > 1 ? [{ name: t(TEXT.gust, language), points: gusts }] : []),
+        ],
+        annotations: monitor
+          .windows(spot, from)
+          .filter((window) => window.start >= from && window.start <= to)
+          .slice(0, MAX_ANNOTATIONS)
+          .map((window) => ({
+            t: new Date(window.start).toISOString(),
+            value: round(toWindUnit(window.wind, unit), 1),
+            label: clip(
+              `${t(TEXT.windowStart, language)} ${formatTime(window.start, language)}`,
+              16,
+            ),
+            color: WIDGET_COLORS.SUCCESS,
+          })),
+        now_marker: true,
+      });
+    }
+  }
+
+  const items = [];
+  const window = view.nextWindow;
+  items.push({
+    label: t(TEXT.nextWindow, language),
+    value: window
+      ? clip(
+          `${window.start <= now ? formatTime(window.start, language) : formatDayTime(window.start, language)} · ${formatSpeed(window.wind, unit, language)} ${compass(window.direction, language)}`,
+        )
+      : t(TEXT.noWindow, language),
+    icon: 'wind',
+    color: window ? WIDGET_COLORS.SUCCESS : WIDGET_COLORS.NEUTRAL,
+  });
+  if (view.nextGusts) {
+    items.push({
+      label: t(TEXT.strongGusts, language),
+      value: clip(
+        `${formatDayTime(view.nextGusts.start, language)} · ${formatSpeed(view.nextGusts.gust, unit, language)}`,
+      ),
+      icon: 'alert-triangle',
+      color: WIDGET_COLORS.WARNING,
+    });
+  }
+  const wave = view.wave;
+  if (wave && wave.waveHeight !== null) {
+    const parts = [formatMetres(wave.waveHeight, language)];
+    if (wave.wavePeriod !== null) {
+      parts.push(`${Math.round(wave.wavePeriod)} s`);
+    }
+    if (wave.waveDirection !== null) {
+      parts.push(compass(wave.waveDirection, language));
+    }
+    items.push({
+      label: t(TEXT.waves, language),
+      value: clip(parts.join(' · ')),
+      icon: 'activity',
+      color: WIDGET_COLORS.INFO,
+    });
+  }
+  components.push({ type: 'status', items });
+
+  if (settings?.show_link !== false) {
+    components.push({
+      type: 'button',
+      label: t(TEXT.site, language),
+      icon: 'external-link',
+      link: { url: windyPage(spot) },
+    });
+  }
+  return components;
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
-    },
-
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+  [WIDGET_KEY]: {
+    async get(monitor, { settings, language = 'en' } = {}) {
+      const lang = TEXT.empty[language] ? language : 'en';
+      const body = (entry) => [{ type: 'text', variant: 'body', text: t(entry, lang) }];
+      const chosen = typeof settings?.spot === 'string' && settings.spot ? settings.spot : null;
+      const created = monitor.created();
+      let id;
+      if (chosen) {
+        id = spotIdOf(monitor.gladys, chosen);
+        if (!id || !created.some((spot) => spot.id === id)) {
+          return { ttl_seconds: TTL_SECONDS, components: body(TEXT.gone) };
+        }
+      } else if (created.length > 0) {
+        id = created[0].id;
+      } else {
+        return { ttl_seconds: TTL_SECONDS, components: body(TEXT.empty) };
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      return { ttl_seconds: TTL_SECONDS, components: spotContent(monitor, id, lang, settings) };
     },
   },
 };
-
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
-export function refreshWidgets(gladys) {
-  for (const key of Object.keys(WIDGETS)) {
-    gladys.requestWidgetRefresh(key);
-  }
-}

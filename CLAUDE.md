@@ -32,15 +32,18 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/app.js                        registers every handler (actions, scene action, widget) on the monitor
+src/monitor.js                    spots, Windy requests and quota, states, scene triggers, scene action
+src/windy.js                      Point Forecast client: POST, error kinds, units, parsing
+src/forecast.js                   pure arithmetic: u/v → speed and direction, interpolation, episodes
+src/devices.js                    Gladys device of a spot (features, names, external ids)
+src/widgets.js                    dashboard widget `spot_forecast`
+src/messages.js                   every text in en/fr/de/es, formats, ActionFailure
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+src/store.js                      atomic JSON files under /data
+gladys-assistant-integration.json manifest: name, config_schema, actions, triggers, widget...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (same sections)
+test/                             node --test, against the SDK's fake Gladys and a fake Windy
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +262,27 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Windy Point Forecast (propre à cette intégration)
+
+- `POST https://api.windy.com/api/point-forecast/v2`, clé dans le corps JSON. **`levels` est obligatoire en
+  pratique** (`["surface"]`) malgré la doc qui le dit optionnel : sans lui, 400 « levels must be an array », avant
+  même la vérification de la clé.
+- Réponses relevées le 05/12/2026 : clé fausse → **400** `{"message":"Invalid API key"}` (pas 401) ; modèle
+  inconnu → 400 avec un tableau de messages ; 204 quand le modèle n'a aucun des paramètres (vent demandé à
+  `gfsWave`, vagues à `gfs`) : vent et vagues sont **deux requêtes**. Le 429 du quota n'a pas pu être observé
+  (pas de clé) : il est supposé, et tout message « quota/limit/too many » est traité pareil.
+- Clé de test gratuite : 500 requêtes/jour, modèles arome, iconEu, gfs, gfsWave, NAM, et **données mélangées** ;
+  la réponse porte alors un champ `warning` (schéma OpenAPI de la doc), seul moyen de la reconnaître.
+- Vent en composantes `wind_u`/`wind_v` (m\*s-1) ; direction « d'où vient le vent » = `atan2(-u, -v)`.
+  Température en K. Pas de 1 h (AROME, ICON-EU) ou 3 h (GFS), `ts` en ms UTC, valeurs `null` possibles.
+- Windy arrondit lat/lon à 2 décimales : la position arrondie sert d'identifiant de plateforme (`43.48_-1.56`).
+- Le front de Gladys n'a **pas d'unité nœud** et `speed-sensor` n'accepte que m/s et km/h : en nœuds, les
+  fonctionnalités restent en km/h, textes et seuils en nœuds.
+- Le SDK n'a pas de constante `DEVICE_FEATURE_TYPES.ANGLE_SENSOR` : `angle-sensor` + `SENSOR.INTEGER`.
+- Les déclencheurs portent sur des « épisodes » de pas de prévision ; un épisode qui chevauche celui déjà envoyé,
+  ou dont le début a bougé de moins de 90 min, est le même (pas de second événement) ; mémoire dans
+  `/data/windy-tick.json`. Deux créneaux séparés par un pas hors plage (2 h sur un modèle horaire) restent deux
+  événements.
+- Un premier 429 peut être une limite de rafale : nouvel essai 15 min plus tard ; le deuxième d'affilée (ou un
+  message qui parle de quota journalier) attend minuit UTC.

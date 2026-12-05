@@ -1,61 +1,163 @@
-# Demo Devices Template
+# Windy
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Wind, gusts, waves and temperature forecast of your kite, windsurf, wing or surf
+spots, by [Windy](https://www.windy.com) (Point Forecast API), in Gladys: a
+device per spot, a dashboard widget, and scene triggers to plan a session or to
+bring the parasol in before the gusts.
+
+> Developed without a Professional key: feedback welcome. The integration was
+> tested against a fake Windy server that follows the official documentation,
+> and against the real error answers of the API.
+
+This integration is not affiliated with Windy (Windyty, SE).
 
 ## What you get
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+- **One device per spot**, named "Windy &lt;spot&gt;": wind, gusts, wind
+  direction (degrees, where the wind comes from), temperature, and a "Next
+  hours" text with the wind in 3, 6 and 9 hours ("13:00 25 km/h NW · 16:00 32
+  km/h NW · 19:00 35 km/h NW"). With a wave model: wave height, period and
+  direction.
+- **Values of "now"**, interpolated between the forecast steps (every hour or
+  every 3 hours depending on the model), refreshed every minute.
+- **A dashboard widget**: the spot now, a 24-hour chart of wind and gusts, the
+  next wind window, the next strong gusts and the waves.
+- **Two scene triggers**: a wind window (wind in your range and from your
+  direction) and strong gusts, when they start or some hours before.
+- **A scene action** that gives the next wind window to the following actions
+  (to send it in a message, for example).
+
+Why not Surfline? Surfline has no official API: only Windy is used.
+
+## Requirements
+
+- Gladys Assistant 5.1 or later, with internet access.
+- A **Windy Point Forecast API key**, created at
+  [api.windy.com/keys](https://api.windy.com/keys). Keys of the Map Forecast or
+  Webcams APIs do not work.
+  - The free **testing** key allows 500 requests a day and the models GFS,
+    ICON-EU, AROME, NAM and GFS Wave, but **Windy randomly shuffles and slightly
+    modifies its data**: the values are not the real forecast. It is good to try
+    the integration, not to plan a session.
+  - The **Professional** key (paid, see
+    [the plans](https://api.windy.com/point-forecast/pricing)) gives the real
+    forecast, every model and 10,000 requests a day.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+### Settings
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+| Setting                             | What it does                                                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Point Forecast API key              | Your key. It is only sent to api.windy.com, in the body of the requests.                                                                                                      |
+| Spots                               | `Name: latitude, longitude` and optionally the ideal wind direction, spots separated by `;` (8 at most). Example: `Leucate: 42.91, 3.05, NW; La Torche: 47.84, -4.35`.        |
+| Weather model                       | GFS (global, default), ICON-EU, AROME (France), NAM (USA)… The models marked "Professional key" are refused to a testing key. Outside its area, a regional model has no data. |
+| Wave model                          | None (default), or a wave model: adds wave height, period and direction, at the cost of a second request per spot.                                                            |
+| Refresh interval                    | Every 1, 2, 3 (default) or 6 hours.                                                                                                                                           |
+| Wind unit                           | km/h (default), knots or m/s: of the texts, the widget and the thresholds. Gladys has no knot unit: in knots, the devices stay in km/h.                                       |
+| Wind window: minimum / maximum wind | The range of mean wind of a good session, in the wind unit (20 to 45 by default). A maximum of 0 means no maximum.                                                            |
+| Wind window: direction tolerance    | ± 30, 45 (default), 60 or 90 degrees around the ideal direction of a spot. A spot without direction takes any wind.                                                           |
+| Strong gusts from                   | Gusts that fire the "Strong gusts" trigger, in the wind unit (60 by default, 0 to turn it off).                                                                               |
+| Language of the texts               | Of the names (set when the devices are created) and of the sentences sent to the scenes. French by default.                                                                   |
 
-## Actions
+### Spots
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+- Coordinates use a **dot** as decimal separator (the comma separates the
+  latitude, the longitude and the direction). Windy rounds them to 2 decimals
+  (about 1 km): the rounded position is the identity of the spot. Renaming a
+  spot keeps its device; moving it creates a new one.
+- The ideal direction is the direction the wind comes **from**: degrees (`270`)
+  or a compass point (`W`, `WNW`, or in French `O`, `ONO`).
+- The **Check the key** button asks the forecast of the first spot (one request
+  of the quota) and tells whether the key works and whether it is a testing key.
 
-## Scenes
+Save, then create the devices in the **Discover** tab: only the spots whose
+device exists in Gladys are asked to Windy.
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+## Devices
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+| Feature        | Type                             | Unit       |
+| -------------- | -------------------------------- | ---------- |
+| Wind           | Speed sensor                     | km/h (m/s) |
+| Gusts          | Speed sensor                     | km/h (m/s) |
+| Wind direction | Angle, where the wind comes from | degrees    |
+| Temperature    | Temperature sensor               | °C         |
+| Next hours     | Text                             |            |
+| Wave height    | Level (with a wave model)        | m          |
+| Wave period    | Duration (with a wave model)     | seconds    |
+| Wave direction | Angle (with a wave model)        | degrees    |
 
-## Dashboard
+After a change of the wave model or of the wind unit, click **Update** on the
+devices in the Discover tab.
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+## Dashboard widget
+
+**Windy spot forecast**: pick a spot (empty: the first spot created). It shows
+the name given in Gladys, the model and the time of the forecast (with a warning
+for a testing key), live tiles for the wind, the gusts and the direction (or the
+waves), the wind and gusts of the next 24 hours with the start of the wind
+windows, the next wind window, the next strong gusts and the waves now. The
+chart and the "Open in Windy" button can be hidden in the widget settings.
+
+## Scene triggers
+
+| Trigger             | When                                                                                                       | Filters    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ---------- |
+| Windy: wind window  | The forecast mean wind of a spot enters your range and your direction: when it starts, or 1 to 24 h before | Spot, when |
+| Windy: strong gusts | The forecast gusts reach your alert level: when they start, or 1 to 12 h before                            | Spot, when |
+
+Variables: spot, start and end time, start (ISO 8601), mean wind and strongest
+gust in the wind unit, direction (degrees and compass point), unit, and a ready
+sentence ("Wind window at Leucate in 2 h (13:00): 26 km/h NW, gusts 52 km/h,
+until 19:00"). A window is the run of forecast steps that meet the conditions;
+its start moves with the steps of the model (every 1 or 3 hours). Each event is
+sent once per window, even when the next forecasts move it a little.
+
+## Scene action
+
+**Windy: get the next wind window**: for a spot, the next window (going on or to
+come) with the same variables, plus the hours until it starts. It fails (in red)
+when the forecast has no window: put a condition after it, or use it in a scene
+that can stop there.
+
+## Scene examples
+
+- _Kite session_: trigger "Windy: wind window", spot Leucate, 3 h before → send
+  me `{{triggerEvent.data.summary}}`.
+- _Parasol_: trigger "Windy: strong gusts", spot Home, 1 h before → close the
+  blind, send a message.
+- _Morning report_: every day at 7:00 → "Windy: get the next wind window" → send
+  the sentence.
+
+## Data sources and quotas
+
+- Data: [Windy Point Forecast API v2](https://api.windy.com/point-forecast/docs),
+  models of NOAA (GFS, NAM, HRRR), DWD (ICON), Météo-France (AROME) and
+  Environment Canada. ECMWF is not available in this API.
+- One request per spot and per refresh (two with a wave model), only for the
+  created devices. 8 spots with waves every hour make 384 requests a day, under
+  the 500 of the testing key. The forecasts are kept in `/data`: a restart asks
+  nothing.
+- When the daily quota is reached (HTTP 429), nothing is asked until midnight
+  UTC. A refused key is not asked again until the configuration changes.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"Windy refuses the API key"**: copy the Point Forecast key again from
+  api.windy.com/keys; a Map Forecast key does not work.
+- **The values look strange or change from one refresh to the next**: with a
+  testing key, Windy shuffles its data on purpose.
+- **No value on a spot**: a regional model (AROME, ICON-D2, NAM…) has no data
+  outside its area; the logs say "has no forecast here". Pick GFS.
+- **No wave value**: a wave model has no data on a lake or far inland.
+- **Logs**: nothing at info in normal operation; set `LOG_LEVEL=debug` to see
+  each cycle. The key is never logged.
+
+## Limits
+
+- A forecast, not a measure: no live wind station.
+- "Now" is interpolated between forecast steps of 1 to 3 hours, and the start of
+  a wind window has the precision of these steps.
+- 8 spots at most. Times are in the timezone of Gladys.
+- Not for navigation or safety at sea: check the official forecast before going
+  out.
