@@ -280,5 +280,9 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Le front de Gladys n'a **pas d'unité nœud** et `speed-sensor` n'accepte que m/s et km/h : en nœuds, les
   fonctionnalités restent en km/h, textes et seuils en nœuds.
 - Le SDK n'a pas de constante `DEVICE_FEATURE_TYPES.ANGLE_SENSOR` : `angle-sensor` + `SENSOR.INTEGER`.
-- Les déclencheurs portent sur des « épisodes » de pas de prévision ; un épisode dont le début bouge de moins de
-  3 h d'une prévision à l'autre est le même (pas de second événement), mémoire dans `/data/windy-tick.json`.
+- Les déclencheurs portent sur des « épisodes » de pas de prévision ; un épisode qui chevauche celui déjà envoyé,
+  ou dont le début a bougé de moins de 90 min, est le même (pas de second événement) ; mémoire dans
+  `/data/windy-tick.json`. Deux créneaux séparés par un pas hors plage (2 h sur un modèle horaire) restent deux
+  événements.
+- Un premier 429 peut être une limite de rafale : nouvel essai 15 min plus tard ; le deuxième d'affilée (ou un
+  message qui parle de quota journalier) attend minuit UTC.

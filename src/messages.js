@@ -135,6 +135,8 @@ export const STATUS = {
     badKey: 'Windy refuses the API key: check it in the configuration.',
     quota: 'Daily quota of the Windy key reached: the forecasts resume after midnight (UTC).',
     unreachable: 'Windy does not answer: the forecasts will be updated when it is back.',
+    noData:
+      'No forecast for {names} with this model: pick another model (a regional model only covers its area).',
     trial:
       'Testing key: Windy shuffles its data, the values are not the real forecast. A Professional key gives the real one.',
   },
@@ -147,6 +149,8 @@ export const STATUS = {
     quota:
       'Quota quotidien de la clé Windy atteint : les prévisions reprennent après minuit (UTC).',
     unreachable: 'Windy ne répond pas : les prévisions seront mises à jour à son retour.',
+    noData:
+      'Aucune prévision pour {names} avec ce modèle : choisissez-en un autre (un modèle régional ne couvre que sa zone).',
     trial:
       'Clé de test : Windy mélange ses données, les valeurs ne sont pas la vraie prévision. Une clé Professional donne la vraie.',
   },
@@ -161,6 +165,8 @@ export const STATUS = {
       'Tageskontingent des Windy-Schlüssels erreicht: Die Vorhersagen gehen nach Mitternacht (UTC) weiter.',
     unreachable:
       'Windy antwortet nicht: Die Vorhersagen werden aktualisiert, sobald es zurück ist.',
+    noData:
+      'Keine Vorhersage für {names} mit diesem Modell: Wähle ein anderes (ein Regionalmodell deckt nur sein Gebiet ab).',
     trial:
       'Testschlüssel: Windy mischt seine Daten, die Werte sind nicht die echte Vorhersage. Ein Professional-Schlüssel liefert die echte.',
   },
@@ -173,6 +179,8 @@ export const STATUS = {
     quota:
       'Cuota diaria de la clave Windy alcanzada: las previsiones se reanudan después de medianoche (UTC).',
     unreachable: 'Windy no responde: las previsiones se actualizarán cuando vuelva.',
+    noData:
+      'No hay previsión para {names} con este modelo: elija otro (un modelo regional solo cubre su zona).',
     trial:
       'Clave de prueba: Windy mezcla sus datos, los valores no son la previsión real. Una clave Professional da la real.',
   },

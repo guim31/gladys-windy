@@ -133,7 +133,10 @@ export function parseSpots(text) {
       continue;
     }
     seen.add(id);
-    if (spots.length < MAX_SPOTS) {
+    if (spots.length >= MAX_SPOTS) {
+      // Beyond the limit: said in the status, never silently dropped.
+      invalid.push(`${entry} (> ${MAX_SPOTS})`);
+    } else {
       spots.push({
         id,
         name: match[1].slice(0, 40),

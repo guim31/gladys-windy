@@ -158,7 +158,10 @@ export class WindyClient {
         throw new WindyError('key', 'the API key is refused', status);
       }
       if (status === 429 || QUOTA.test(message)) {
-        throw new WindyError('quota', `quota of the key reached (HTTP ${status})`, status);
+        const error = new WindyError('quota', `too many requests (HTTP ${status})`, status);
+        // The daily quota, or only a burst limit: told apart by the message.
+        error.daily = /day|daily|quota/i.test(message);
+        throw error;
       }
       if (status === 400) {
         throw new WindyError(

@@ -79,8 +79,10 @@ const EARLY_MS = 2 * MINUTE;
 // Steps older than this are dropped from what is kept.
 const KEEP_BACK_MS = 6 * HOUR;
 // The same event for a window whose start moved less than this between two
-// forecasts is the same window: it is not sent twice.
-const SAME_EPISODE_MS = 3 * HOUR;
+// forecasts (or that still overlaps the one sent) is the same window: it is
+// not sent twice. Shorter than the 2 hours between two windows of a 1-hour
+// model split by one step out of range.
+const SAME_EPISODE_MS = 90 * MINUTE;
 const MAX_STRING = 1000;
 
 const text = (value) => String(value ?? '').slice(0, MAX_STRING);
@@ -101,6 +103,10 @@ export class Monitor {
     this.dirty = false;
     this.started = false;
     this.api = new WindyClient({ fetch });
+    // The "Check the key" action answers before the 30 s of its manifest timeout.
+    this.checkApi = new WindyClient({ fetch, timeoutMs: 20000 });
+    // Consecutive 429 answers: the second one is the daily quota.
+    this.tooMany = 0;
     this.timers = timers;
     this.now = now;
     this.timings = { ...DEFAULT_TIMINGS, ...timings };
@@ -166,9 +172,11 @@ export class Monitor {
       await this.start(config);
       return;
     }
+    // Any new configuration tries a refused key again (fixed on the Windy side);
+    // another key is not out of quota either.
+    this.keyRefused = false;
+    this.failures.delete('key');
     if (config.apiKey !== this.config.apiKey) {
-      // Another key: refused or out of quota, the previous one said nothing of it.
-      this.keyRefused = false;
       this.quotaUntil = 0;
       this.dirty = true;
       this.failures.delete('key');
@@ -292,6 +300,7 @@ export class Monitor {
         this.nextAttempt.delete(key);
         this.recovered(`nodata:${key}`, `${spot.name}: ${model} has a forecast again`);
         this.recovered('quota', 'The quota of the Windy key is available again');
+        this.tooMany = 0;
         this.refreshWidget();
       } catch (err) {
         this.handleError(err, key, spot, model, now);
@@ -306,9 +315,17 @@ export class Monitor {
         this.failed('key', 'Windy refuses the API key: check it in the configuration');
         break;
       case 'quota':
-        this.quotaUntil = nextQuotaReset(now);
-        this.dirty = true;
-        this.failed('quota', `Windy: ${err.message}, waiting for midnight UTC`);
+        this.tooMany += 1;
+        if (err.daily || this.tooMany >= 2) {
+          // The daily quota of the key: nothing until it is renewed.
+          this.quotaUntil = nextQuotaReset(now);
+          this.dirty = true;
+          this.failed('quota', `Windy: ${err.message}, waiting for midnight UTC`);
+        } else {
+          // Perhaps a burst limit: one more try 15 minutes later.
+          this.quotaUntil = now + this.timings.retryMs;
+          logger.debug(`Windy: ${err.message}, trying again in 15 minutes`);
+        }
         break;
       case 'nodata':
       case 'request':
@@ -351,6 +368,10 @@ export class Monitor {
     await this.fireEvents(now);
     this.outage = null;
     this.attempts = 0;
+    if (this.failures.has('devices')) {
+      // getDevices failed at the start: without the devices, nothing is asked.
+      await this.loadDevices();
+    }
     for (const spot of this.created()) {
       await this.refreshSpot(spot, now);
     }
@@ -379,7 +400,7 @@ export class Monitor {
       [connected, key] = [false, 'noKey'];
     } else if (this.keyRefused) {
       [connected, key] = [false, 'badKey'];
-    } else if (this.quotaUntil > now) {
+    } else if (this.quotaUntil > now && this.failures.has('quota')) {
       [connected, key] = [false, 'quota'];
     } else if (this.failures.has('windy')) {
       [connected, key] = [false, 'unreachable'];
@@ -388,6 +409,9 @@ export class Monitor {
       values = { names: config.invalidSpots.join('; ').slice(0, 80) };
     } else if (config.spots.length === 0) {
       key = 'noSpots';
+    } else if (this.noDataSpots().length > 0) {
+      key = 'noData';
+      values = { names: this.noDataSpots().join(', ').slice(0, 80) };
     } else if (this.trialKnown()) {
       key = 'trial';
     }
@@ -405,6 +429,15 @@ export class Monitor {
       this.lastStatus = null;
       logger.debug(`Cannot set the connection status: ${err.message}`);
     }
+  }
+
+  /** The created spots a model has no forecast for (or refuses). */
+  noDataSpots() {
+    return this.created()
+      .filter((spot) =>
+        this.kinds().some(({ kind }) => this.failures.has(`nodata:${kind}:${spot.id}`)),
+      )
+      .map((spot) => spot.name);
   }
 
   /** Whether the forecasts known come from a testing key. */
@@ -598,7 +631,7 @@ export class Monitor {
     const unit = this.config.windUnit;
     return {
       spot: spotIds(this.gladys, spot.id).device,
-      spot_name: text(this.nameOf(spot)),
+      spot_name: text(spot.name),
       start_time: formatTime(window.start, language),
       start_datetime: new Date(window.start).toISOString(),
       end_time: formatTime(window.end, language),
@@ -642,6 +675,7 @@ export class Monitor {
             key: TRIGGERS.WIND_WINDOW,
             at,
             start: window.start,
+            end: window.end,
             offset,
             spotId: spot.id,
             data: {
@@ -670,11 +704,12 @@ export class Monitor {
             key: TRIGGERS.STRONG_GUSTS,
             at,
             start: episode.start,
+            end: episode.end,
             offset,
             spotId: spot.id,
             data: {
               spot: spotIds(this.gladys, spot.id).device,
-              spot_name: text(this.nameOf(spot)),
+              spot_name: text(spot.name),
               hours_before: String(offset),
               start_time: formatTime(episode.start, language),
               start_datetime: new Date(episode.start).toISOString(),
@@ -696,7 +731,10 @@ export class Monitor {
         fired.key === event.key &&
         fired.spot === event.spotId &&
         fired.offset === event.offset &&
-        Math.abs(fired.start - event.start) < SAME_EPISODE_MS,
+        // The same episode moved by the next forecast: it overlaps the one
+        // sent, or starts close to it. Two windows apart are two episodes.
+        ((event.start < (fired.end ?? fired.start) && event.end > fired.start) ||
+          Math.abs(fired.start - event.start) < SAME_EPISODE_MS),
     );
   }
 
@@ -716,6 +754,7 @@ export class Monitor {
           spot: event.spotId,
           offset: event.offset,
           start: event.start,
+          end: event.end,
         });
         try {
           await this.gladys.publishSceneEvent(event.key, event.data);
@@ -786,7 +825,7 @@ export class Monitor {
     }
     const values = { spot: spot.name, model: config.model };
     try {
-      const { trial } = await this.api.forecast({
+      const { trial } = await this.checkApi.forecast({
         key: config.apiKey,
         lat: spot.lat,
         lon: spot.lon,

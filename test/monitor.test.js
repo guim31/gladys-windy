@@ -132,13 +132,17 @@ test('the daily quota: nothing more until midnight UTC', async (t) => {
   await create(world, LEUCATE_ID);
   world.api.down = 429;
   await tick(world, 60);
+  // A first 429 may be a burst limit: one more try 15 minutes later.
+  assert.equal(world.fake.connectionStatus.connected, true);
+  await tick(world, 15);
   assert.match(world.fake.connectionStatus.message.fr, /quota/i);
   const count = world.api.requests.length;
   world.api.down = false;
-  // 10:30 UTC: the quota comes back at 00:05 UTC the next day.
+  // 10:45 UTC: the quota comes back at 00:05 UTC the next day.
   for (let i = 0; i < 13; i += 1) {
     await tick(world, 60);
   }
+  await tick(world, 5);
   assert.equal(world.api.requests.length, count);
   assert.equal(nextQuotaReset(START), T0 + 24 * HOUR + 5 * 60 * 1000);
   await tick(world, 60);
@@ -324,4 +328,69 @@ test('every spot is asked separately; only the created ones', async (t) => {
     [[47.84, -4.35]],
   );
   assert.equal(weatherRequests(world), 1);
+});
+
+test('two windows two hours apart (1-hour model) are two events', async (t) => {
+  const api = createApi();
+  // An hourly forecast: in range at 12:00 and 13:00, out at 14:00, in at 15:00.
+  const ts = Array.from({ length: 12 }, (_, i) => T0 + (10 + i) * HOUR);
+  const kmh = [5, 5, 30, 30, 5, 30, 30, 5, 5, 5, 5, 5];
+  api.weather = {
+    ts,
+    units: { 'wind_u-surface': 'm*s-1', 'wind_v-surface': 'm*s-1' },
+    'wind_u-surface': kmh.map((v) => v / 3.6),
+    'wind_v-surface': kmh.map(() => 0),
+  };
+  const world = await createWorld({ api, config: { model: 'arome', refresh_hours: '1' } });
+  t.after(() => world.app.stop());
+  await create(world, TORCHE_ID);
+  for (let i = 0; i < 8 * 60; i += 1) {
+    await tick(world, 1);
+  }
+  const starts = world.fake.sceneEvents
+    .filter((e) => e.key === 'wind_window' && e.data.hours_before === '0')
+    .map((e) => e.data.start_datetime);
+  assert.deepEqual(starts, ['2026-12-03T12:00:00.000Z', '2026-12-03T15:00:00.000Z']);
+});
+
+test('devices unreadable at the start: read again at the next cycle', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  await create(world, LEUCATE_ID);
+  // As after a getDevices that failed: no device known, the failure noted.
+  const getDevices = t.mock.method(world.gladys, 'getDevices', async () => {
+    throw new Error('not ready');
+  });
+  await world.monitor.loadDevices();
+  world.monitor.devices = new Map();
+  assert.equal(world.monitor.created().length, 0);
+  getDevices.mock.restore();
+  await tick(world, 1);
+  assert.equal(world.monitor.created().length, 1);
+});
+
+test('a model without forecast for a spot is said in the status', async (t) => {
+  const world = await createWorld({ config: { model: 'iconD2' } });
+  t.after(() => world.app.stop());
+  world.api.noData.add('iconD2');
+  await create(world, LEUCATE_ID);
+  assert.equal(world.fake.connectionStatus.connected, true);
+  assert.match(world.fake.connectionStatus.message.fr, /Aucune prévision pour Leucate/);
+});
+
+test('a refused key is tried again after any configuration change', async (t) => {
+  const world = await createWorld({ config: { api_key: 'wrong' } });
+  t.after(() => world.app.stop());
+  await create(world, LEUCATE_ID);
+  const count = world.api.requests.length;
+  await world.fake.configUpdated({ api_key: 'wrong', spots: 'Leucate: 42.91, 3.05, NW' });
+  assert.equal(world.api.requests.length, count + 1);
+});
+
+test('a ninth spot is reported, not silently dropped', async (t) => {
+  const spots = Array.from({ length: 9 }, (_, i) => `S${i}: ${i + 1}, ${i + 1}`).join('; ');
+  const world = await createWorld({ config: { spots } });
+  t.after(() => world.app.stop());
+  assert.equal(world.fake.discoveredDevices.length, 8);
+  assert.match(world.fake.connectionStatus.message.en, /S8: 9, 9 \(> 8\)/);
 });
