@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
 ### Added
 
 - Windy Point Forecast for your spots (8 at most): one device per spot with
@@ -26,4 +28,5 @@ the notes of the version's GitHub Release.
   Professional one.
 - Texts and documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-windy/commits/main
+[Unreleased]: https://github.com/guim31/gladys-windy/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-windy/releases/tag/v1.0.0
